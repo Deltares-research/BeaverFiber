@@ -10,8 +10,9 @@ from beaverfiber.plot_event import env_path
 # EDIT THESE SETTINGS
 # ============================================================================
 
-DATA_FOLDER = env_path("data_folder")
+DATA_FOLDER = env_path("data_folder_nat")  # data_folder_ijken, _droog, _vochtig or _nat in .env
 EVENT_LIST = Path(__file__).resolve().parent / "event_lists" / "beaver_fiber_event_list_nat.csv"
+FIBER_MAP = Path(__file__).resolve().parent / "channel_fiber_map" / "channel_mapped_fiber.gpkg"
 OUTPUT_DIR = Path(__file__).parent / "outputs" / DATA_FOLDER.name
 
 TEST_IDS = [
@@ -20,8 +21,8 @@ TEST_IDS = [
 ]
 
 MEASUREMENTS = [
-    "1e stap",
-    "2e stap",
+    "1e stap, houten pootjes",
+    "2e stap, houten pootjes intensief",
 ]
 
 TIME_DELTA = timedelta(hours=1)  # UTC = event-list time - TIME_DELTA
@@ -55,6 +56,7 @@ plot_events(
     data_folder=DATA_FOLDER,
     event_list=EVENT_LIST,
     output_dir=OUTPUT_DIR,
+    fiber_map=FIBER_MAP,
     show=SHOW_PLOTS,
     write_segy=WRITE_SEGY,
 )

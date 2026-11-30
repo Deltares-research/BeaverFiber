@@ -5,13 +5,17 @@ import io
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import h5py
 import numpy as np
 from dotenv import dotenv_values
 from scipy.signal import butter, hilbert, sosfiltfilt, welch
+
+if TYPE_CHECKING:
+    from .fiber_map import FiberMap
 
 
 @dataclass
@@ -57,8 +61,12 @@ def normalize_id(value: str) -> str:
 
 
 def read_events(
-    path: Path, test_ids: list[str], measurements: list[str],
-    noise_seconds: float, signal_seconds: float, time_delta: timedelta,
+    path: Path,
+    test_ids: list[str],
+    measurements: list[str],
+    noise_seconds: float,
+    signal_seconds: float,
+    time_delta: timedelta,
 ) -> list[Event]:
     if not isinstance(measurements, list) or not measurements:
         raise ValueError("measurements must be a non-empty list of exact CSV headers")
@@ -94,11 +102,16 @@ def read_events(
                 clock = datetime.strptime(f"{date} {value}", f"{date_format} %H:%M:%S")
             except ValueError as error:
                 raise ValueError(f"No valid date/time for {test_id}, {measurement}: {date!r} {value!r}") from error
-            time = clock.replace(tzinfo=timezone.utc) - time_delta
-            events.append(Event(
-                row["Test-ID"], measurement, time,
-                time - timedelta(seconds=noise_seconds), time + timedelta(seconds=signal_seconds),
-            ))
+            time = clock.replace(tzinfo=UTC) - time_delta
+            events.append(
+                Event(
+                    row["Test-ID"],
+                    measurement,
+                    time,
+                    time - timedelta(seconds=noise_seconds),
+                    time + timedelta(seconds=signal_seconds),
+                )
+            )
     return events
 
 
@@ -118,7 +131,9 @@ def scan_recordings(folder: Path) -> list[Recording]:
 
 
 def extract_window(
-    recordings: list[Recording], start: float, end: float,
+    recordings: list[Recording],
+    start: float,
+    end: float,
     fiber_range_m: tuple[float, float] | None,
 ) -> Window:
     """Join samples between UTC timestamps start (inclusive) and end (exclusive); refuse gaps."""
@@ -143,7 +158,7 @@ def extract_window(
             block_start = recording.start + first * dt
             if previous_end is not None and abs(block_start - previous_end) > dt * 0.01:
                 raise ValueError(f"Gap in recordings before {recording.path.name}")
-            blocks.append(handle["data"][first:stop, columns[0]:columns[-1] + 1])
+            blocks.append(handle["data"][first:stop, columns[0] : columns[-1] + 1])
             times.append(block_start + np.arange(stop - first) * dt)
             previous_end = recording.start + stop * dt
     if not blocks:
@@ -173,8 +188,11 @@ def mean_psd(counts: np.ndarray, dt: float) -> tuple[np.ndarray, np.ndarray]:
     if len(counts) < 2:
         raise ValueError("Noise and signal windows need at least two samples each")
     frequencies, power = welch(
-        counts.astype(np.float32), fs=1 / dt, nperseg=min(len(counts), round(2 / dt)),
-        detrend=False, axis=0,
+        counts.astype(np.float32),
+        fs=1 / dt,
+        nperseg=min(len(counts), round(2 / dt)),
+        detrend=False,
+        axis=0,
     )
     return frequencies, power.mean(axis=1)
 
@@ -198,9 +216,18 @@ def waterfall_image(axes, distances: np.ndarray, values: np.ndarray, time_bounds
 
 
 def plot_window(
-    event: Event, window: Window, output: Path, *, show: bool, normalize_channels: bool,
-    bandpass_hz: tuple[float, float] | None, interpolation: str, clip_quantile: float,
-    write_segy: bool, envelope: bool = False,
+    event: Event,
+    window: Window,
+    output: Path,
+    *,
+    show: bool,
+    normalize_channels: bool,
+    bandpass_hz: tuple[float, float] | None,
+    interpolation: str,
+    clip_quantile: float,
+    write_segy: bool,
+    envelope: bool = False,
+    fiber_map: "FiberMap | None" = None,
 ) -> None:
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
@@ -209,33 +236,50 @@ def plot_window(
     if write_segy:
         from .segy_export import write_segy as write
 
-        write(event, window, counts, output.with_suffix(".sgy"))
+        write(event, window, counts, output.with_suffix(".sgy"), fiber_map)
 
     figure, (waterfall, spectrum) = plt.subplots(
-        1, 2, figsize=(16, 8), gridspec_kw={"width_ratios": [2.2, 1]}, layout="constrained",
+        1,
+        2,
+        figsize=(16, 8),
+        gridspec_kw={"width_ratios": [2.2, 1]},
+        layout="constrained",
     )
     display = normalize(counts) if normalize_channels else counts
     limit = color_limit(display, clip_quantile)
-    times = [datetime.fromtimestamp(t, timezone.utc) for t in (window.timestamps[0], window.timestamps[-1] + window.dt)]
+    times = [datetime.fromtimestamp(t, UTC) for t in (window.timestamps[0], window.timestamps[-1] + window.dt)]
     image = waterfall_image(
-        waterfall, window.distances, display, mdates.date2num(times), interpolation,
-        cmap="viridis" if envelope else "RdBu_r", vmin=0 if envelope else -limit, vmax=limit,
+        waterfall,
+        window.distances,
+        display,
+        mdates.date2num(times),
+        interpolation,
+        cmap="viridis" if envelope else "RdBu_r",
+        vmin=0 if envelope else -limit,
+        vmax=limit,
     )
     waterfall.invert_yaxis()
-    waterfall.yaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S", tz=timezone.utc))
-    waterfall.axhline(mdates.date2num(event.time), color="k", linestyle="--", linewidth=1,
-                      label=f"{event.measurement}: {event.time:%H:%M:%S} UTC")
+    waterfall.yaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S", tz=UTC))
+    waterfall.axhline(
+        mdates.date2num(event.time),
+        color="k",
+        linestyle="--",
+        linewidth=1,
+        label=f"{event.measurement}: {event.time:%H:%M:%S} UTC",
+    )
     waterfall.legend(loc="upper right")
     filtered = "" if bandpass_hz is None else f" | bandpass {bandpass_hz[0]:g}-{bandpass_hz[1]:g} Hz"
     if envelope:
         filtered += " | envelope"
     waterfall.set(
-        xlabel="Fiber distance (m)", ylabel="Time (UTC)",
+        xlabel="Fiber distance (m)",
+        ylabel="Time (UTC)",
         title=f"{event.test_id} | {event.measurement} | {event.time:%Y-%m-%d}{filtered}",
     )
     label = "Normalized counts" if normalize_channels else "Counts"
-    figure.colorbar(image, ax=waterfall, label=f"{label} (clip quantile {clip_quantile:g})",
-                    extend="max" if envelope else "both")
+    figure.colorbar(
+        image, ax=waterfall, label=f"{label} (clip quantile {clip_quantile:g})", extend="max" if envelope else "both"
+    )
 
     split = int(np.searchsorted(window.timestamps, event.time.timestamp()))
     for name, part, color in (("Noise", counts[:split], "#737373"), ("Signal", counts[split:], "#16645c")):
@@ -254,31 +298,63 @@ def plot_window(
 
 
 def plot_events(
-    test_ids: list[str], *, measurements: list[str], time_delta: timedelta,
-    noise_seconds: float, signal_seconds: float, fiber_range_m: tuple[float, float] | None,
-    normalize_channels: bool, bandpass_hz: tuple[float, float] | None,
-    interpolation: str, clip_quantile: float, data_folder: str | Path, event_list: str | Path,
+    test_ids: list[str],
+    *,
+    measurements: list[str],
+    time_delta: timedelta,
+    noise_seconds: float,
+    signal_seconds: float,
+    fiber_range_m: tuple[float, float] | None,
+    normalize_channels: bool,
+    bandpass_hz: tuple[float, float] | None,
+    interpolation: str,
+    clip_quantile: float,
+    data_folder: str | Path,
+    event_list: str | Path,
     output_dir: str | Path,
-    show: bool, write_segy: bool, envelope: bool = False,
+    fiber_map: str | Path,
+    show: bool,
+    write_segy: bool,
+    envelope: bool = False,
 ) -> None:
-    """Save a waterfall/PSD figure (and optionally SEG-Y) per test ID and measurement."""
+    """Save a waterfall/PSD figure (and optionally SEG-Y with RD coordinates) per test ID and measurement."""
     if not show:
         import matplotlib
 
         matplotlib.use("Agg")
+    cable = None
+    if write_segy:
+        from .fiber_map import load_fiber_map
+
+        cable = load_fiber_map(fiber_map)
     events = read_events(
-        Path(event_list), test_ids, measurements, noise_seconds, signal_seconds, time_delta,
+        Path(event_list),
+        test_ids,
+        measurements,
+        noise_seconds,
+        signal_seconds,
+        time_delta,
     )
     recordings = scan_recordings(Path(data_folder))
     for event in events:
         window = extract_window(recordings, event.start.timestamp(), event.end.timestamp(), fiber_range_m)
-        print(f"{event.test_id} | {event.measurement}: {event.start:%H:%M:%S.%f} to {event.end:%H:%M:%S.%f} UTC, "
-              f"fiber {window.distances[0]:.1f}-{window.distances[-1]:.1f} m ({len(window.channels)} channels)")
+        print(
+            f"{event.test_id} | {event.measurement}: {event.start:%H:%M:%S.%f} to {event.end:%H:%M:%S.%f} UTC, "
+            f"fiber {window.distances[0]:.1f}-{window.distances[-1]:.1f} m ({len(window.channels)} channels)"
+        )
         test_name = re.sub(r"[^A-Za-z0-9_-]", "_", event.test_id)
         measurement_name = re.sub(r"[^A-Za-z0-9_-]", "_", event.measurement)
         name = f"{test_name}_{measurement_name}_waterfall_psd.png"
         plot_window(
-            event, window, Path(output_dir) / name, show=show, normalize_channels=normalize_channels,
-            bandpass_hz=bandpass_hz, interpolation=interpolation, clip_quantile=clip_quantile,
-            write_segy=write_segy, envelope=envelope,
+            event,
+            window,
+            Path(output_dir) / name,
+            show=show,
+            normalize_channels=normalize_channels,
+            bandpass_hz=bandpass_hz,
+            interpolation=interpolation,
+            clip_quantile=clip_quantile,
+            write_segy=write_segy,
+            envelope=envelope,
+            fiber_map=cable,
         )

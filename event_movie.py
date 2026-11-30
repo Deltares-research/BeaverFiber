@@ -1,4 +1,7 @@
-"""Map movie of DAS amplitudes along the fiber (QGIS GeoPackage + MP4). Edit the settings below, then run: pixi run event-movie"""
+"""Map movie of DAS amplitudes along the fiber (QGIS GeoPackage + MP4).
+
+Edit the settings below, then run: pixi run event-movie
+"""
 
 from datetime import timedelta
 from pathlib import Path
@@ -7,7 +10,7 @@ from beaverfiber import make_event_movies
 from beaverfiber.plot_event import env_path
 
 ROOT = Path(__file__).resolve().parent
-DATA_FOLDER = env_path("data_folder")
+DATA_FOLDER = env_path("data_folder_nat")  # data_folder_ijken, _droog, _vochtig or _nat in .env
 EVENT_LIST = ROOT / "event_lists" / "beaver_fiber_event_list_nat.csv"
 FIBER_MAP = ROOT / "channel_fiber_map" / "channel_mapped_fiber.gpkg"
 OUTPUT_DIR = ROOT / "outputs" / DATA_FOLDER.name
@@ -21,22 +24,22 @@ TEST_IDS = [
 ]
 
 MEASUREMENTS = [
-    "1e stap",
+    "1e stap, houten pootjes",
 ]
 
 TIME_DELTA = timedelta(hours=1)
 
-NOISE_SECONDS = 5
-SIGNAL_SECONDS = 10
+NOISE_SECONDS = 2
+SIGNAL_SECONDS = 20
 
 FIBER_RANGE_M = (20, 1262)
-BANDPASS_HZ = (10, 30)
+BANDPASS_HZ = (10, 40)
 ENVELOPE = True
 NORMALIZE_CHANNELS = False
 CLIP_QUANTILE = 0.99
 
 SLICE_INTERVAL_S = 0.02
-UPSAMPLE_FACTOR = 4
+UPSAMPLE_FACTOR = 8
 
 WRITE_GEOPACKAGE = True
 WRITE_MP4 = True

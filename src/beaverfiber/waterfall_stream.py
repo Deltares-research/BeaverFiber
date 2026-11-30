@@ -3,15 +3,17 @@
 import math
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 from queue import Empty, Full, Queue
-from threading import Event as Flag, Thread
+from threading import Event as Flag
+from threading import Thread
 from zoneinfo import ZoneInfo
 
 import numpy as np
 from scipy.signal import butter, sosfilt, sosfilt_zi
 
-from .plot_event import color_limit, env_path, extract_window, scan_recordings, waterfall_image
+from .plot_event import color_limit, extract_window, scan_recordings, waterfall_image
 
 
 @dataclass
@@ -25,20 +27,21 @@ def to_utc(value: str | datetime, timezone_name: str) -> datetime:
     parsed = datetime.fromisoformat(value) if isinstance(value, str) else value
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo(timezone_name))
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def peak_rows(values: np.ndarray, stride: int) -> np.ndarray:
     """Reduce every `stride` samples to the signed sample with the largest magnitude."""
     rows = []
     for first in range(0, len(values), stride):
-        part = values[first:first + stride]
+        part = values[first : first + stride]
         rows.append(np.take_along_axis(part, np.abs(part).argmax(axis=0)[None, :], axis=0)[0])
     return np.array(rows, dtype=np.float32)
 
 
-def read_blocks(recordings, start: float, stop: float, dt: float, stride: int, fiber_range_m,
-                normalize_channels: bool, bandpass_hz):
+def read_blocks(
+    recordings, start: float, stop: float, dt: float, stride: int, fiber_range_m, normalize_channels: bool, bandpass_hz
+):
     """Yield about one second of display rows at a time."""
     chunk = max(1, math.ceil(1 / dt / stride)) * stride * dt
     sections = state = scales = None
@@ -134,18 +137,28 @@ class Playback:
                 self.block, self.offset = following, 0
             count = min(int(self.credit), len(self.block.values) - self.offset)
             self.values[:-count] = self.values[count:]
-            self.values[-count:] = self.block.values[self.offset:self.offset + count]
+            self.values[-count:] = self.block.values[self.offset : self.offset + count]
             self.offset += count
             self.playhead = self.block.ends[self.offset - 1]
             self.credit -= count
 
 
 def stream_waterfall(
-    start_datetime: str | datetime, stop_datetime: str | datetime, *, timezone_name: str,
-    fiber_range_m: tuple[float, float] | None, normalize_channels: bool,
-    bandpass_hz: tuple[float, float] | None, interpolation: str, clip_quantile: float,
-    display_seconds: float, playback_speed: float, fps: float, max_time_rows: int,
+    start_datetime: str | datetime,
+    stop_datetime: str | datetime,
+    *,
+    timezone_name: str,
+    fiber_range_m: tuple[float, float] | None,
+    normalize_channels: bool,
+    bandpass_hz: tuple[float, float] | None,
+    interpolation: str,
+    clip_quantile: float,
+    display_seconds: float,
+    playback_speed: float,
+    fps: float,
+    max_time_rows: int,
     prefetch_blocks: int,
+    data_folder: str | Path,
 ) -> None:
     """Play the waterfall; Space or the button pauses, closing the window stops."""
     import matplotlib.pyplot as plt
@@ -155,12 +168,13 @@ def stream_waterfall(
     stop = to_utc(stop_datetime, timezone_name)
     if stop <= start:
         raise ValueError("STOP_DATETIME must be later than START_DATETIME")
-    recordings = scan_recordings(env_path("data_folder"))
+    recordings = scan_recordings(Path(data_folder))
     dt = recordings[0].dt
     stride = max(1, math.ceil(display_seconds / dt / max_time_rows))
     row_seconds = stride * dt
-    blocks = read_blocks(recordings, start.timestamp(), stop.timestamp(), dt, stride,
-                         fiber_range_m, normalize_channels, bandpass_hz)
+    blocks = read_blocks(
+        recordings, start.timestamp(), stop.timestamp(), dt, stride, fiber_range_m, normalize_channels, bandpass_hz
+    )
     reader = Prefetch(blocks, prefetch_blocks)
     try:
         first = reader.get(wait=True)
@@ -169,17 +183,31 @@ def stream_waterfall(
         distances = first.distances
         rows = math.ceil(display_seconds / row_seconds)
         playback = Playback(reader, first, rows, row_seconds, playback_speed)
-        print(f"Stream {start:%Y-%m-%d %H:%M:%S} to {stop:%H:%M:%S} UTC at {playback_speed:g}x, "
-              f"fiber {distances[0]:.1f}-{distances[-1]:.1f} m ({len(distances)} channels)")
+        print(
+            f"Stream {start:%Y-%m-%d %H:%M:%S} to {stop:%H:%M:%S} UTC at {playback_speed:g}x, "
+            f"fiber {distances[0]:.1f}-{distances[-1]:.1f} m ({len(distances)} channels)"
+        )
 
         figure, axes = plt.subplots(figsize=(11, 7), dpi=80)
         limit = color_limit(first.values, clip_quantile)
-        image = waterfall_image(axes, distances, playback.values, (-rows * row_seconds, 0),
-                                interpolation, cmap="RdBu_r", vmin=-limit, vmax=limit, animated=True)
+        image = waterfall_image(
+            axes,
+            distances,
+            playback.values,
+            (-rows * row_seconds, 0),
+            interpolation,
+            cmap="RdBu_r",
+            vmin=-limit,
+            vmax=limit,
+            animated=True,
+        )
         axes.invert_yaxis()
         filtered = "" if bandpass_hz is None else f" | causal bandpass {bandpass_hz[0]:g}-{bandpass_hz[1]:g} Hz"
-        axes.set(xlabel="Fiber distance (m)", ylabel="Seconds before playhead",
-                 title=f"Fiber {distances[0]:.1f}-{distances[-1]:.1f} m{filtered}")
+        axes.set(
+            xlabel="Fiber distance (m)",
+            ylabel="Seconds before playhead",
+            title=f"Fiber {distances[0]:.1f}-{distances[-1]:.1f} m{filtered}",
+        )
         label = "Normalized counts" if normalize_channels else "Counts"
         figure.colorbar(image, ax=axes, label=f"{label} (clip quantile {clip_quantile:g})", extend="both")
         figure.subplots_adjust(bottom=0.17, top=0.86)
@@ -212,9 +240,16 @@ def stream_waterfall(
             playback.advance()
             # Colouring before resampling is much faster than letting imshow do it.
             image.set_array(image.to_rgba(np.ma.masked_invalid(playback.values), bytes=True))
-            state = ("Finished" if playback.finished else "Paused" if playback.paused
-                     else "Buffering" if playback.buffering else "Playing")
-            clock = datetime.fromtimestamp(playback.playhead, timezone.utc)
+            state = (
+                "Finished"
+                if playback.finished
+                else "Paused"
+                if playback.paused
+                else "Buffering"
+                if playback.buffering
+                else "Playing"
+            )
+            clock = datetime.fromtimestamp(playback.playhead, UTC)
             status.set_text(f"{clock:%Y-%m-%d %H:%M:%S.%f} UTC | {playback_speed:g}x | {state}")
             draw_frame()
             if playback.finished:

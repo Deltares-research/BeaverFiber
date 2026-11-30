@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "BeaverFiber"
+abstract: "Visualization of fiber-optic DAS recordings of digging beavers: waterfall plots, SEG-Y export and map movies."
+type: software
+authors:
+  - family-names: "Nieboer"
+    given-names: "Roeland"
+    email: "roeland.nieboer@deltares.nl"
+    affiliation: "Deltares"
+repository-code: "https://github.com/Deltares-research/BeaverFiber"
+license: LGPL-3.0-only
+version: "0.1.0"

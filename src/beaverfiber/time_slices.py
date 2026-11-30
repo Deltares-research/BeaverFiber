@@ -3,7 +3,7 @@
 import re
 import sqlite3
 import struct
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
@@ -16,8 +16,10 @@ def select_slices(values: np.ndarray, timestamps: np.ndarray, dt: float, interva
     """Every n-th true sample (no averaging); returns (slices, times, actual interval)."""
     step = max(1, round(interval_s / dt))
     if abs(step * dt - interval_s) > 1e-6:
-        print(f"Note: SLICE_INTERVAL_S {interval_s:g} s is not a multiple of the sample interval "
-              f"{dt:g} s; using {step * dt:g} s.")
+        print(
+            f"Note: SLICE_INTERVAL_S {interval_s:g} s is not a multiple of the sample interval "
+            f"{dt:g} s; using {step * dt:g} s."
+        )
     return values[::step], timestamps[::step], step * dt
 
 
@@ -26,7 +28,7 @@ def layer_name(*parts: str) -> str:
 
 
 def _iso(timestamp: float) -> str:
-    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.fromtimestamp(timestamp, UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _linestring_blobs(segments: np.ndarray, srs_id: int) -> list[bytes]:
@@ -109,18 +111,36 @@ def _prepare(connection: sqlite3.Connection, srs: tuple) -> None:
     defaults = [
         ("Undefined cartesian SRS", -1, "NONE", -1, "undefined", None),
         ("Undefined geographic SRS", 0, "NONE", 0, "undefined", None),
-        ("WGS 84 geodetic", 4326, "EPSG", 4326, 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,'
-         '298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],AUTHORITY["EPSG","4326"]]', None),
+        (
+            "WGS 84 geodetic",
+            4326,
+            "EPSG",
+            4326,
+            'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,'
+            '298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],AUTHORITY["EPSG","4326"]]',
+            None,
+        ),
         tuple(srs),
     ]
     connection.executemany("INSERT OR IGNORE INTO gpkg_spatial_ref_sys VALUES (?, ?, ?, ?, ?, ?)", defaults)
-    connection.execute("INSERT OR IGNORE INTO gpkg_contents (table_name, data_type, identifier) "
-                       "VALUES ('layer_styles', 'attributes', 'layer_styles')")
+    connection.execute(
+        "INSERT OR IGNORE INTO gpkg_contents (table_name, data_type, identifier) "
+        "VALUES ('layer_styles', 'attributes', 'layer_styles')"
+    )
 
 
 def write_time_slices(
-    path: Path, layer: str, fiber_map: FiberMap, fiber: UpsampledFiber, values: np.ndarray,
-    times: np.ndarray, interval_s: float, event_time: float, envelope: bool, limit: float, description: str,
+    path: Path,
+    layer: str,
+    fiber_map: FiberMap,
+    fiber: UpsampledFiber,
+    values: np.ndarray,
+    times: np.ndarray,
+    interval_s: float,
+    event_time: float,
+    envelope: bool,
+    limit: float,
+    description: str,
 ) -> None:
     """One feature per (cable segment, time slice); an existing layer with the same name is replaced."""
     srs_id = int(fiber_map.srs[1])
@@ -139,23 +159,47 @@ def write_time_slices(
                 fid INTEGER PRIMARY KEY AUTOINCREMENT, geom LINESTRING, segment INTEGER, channel INTEGER,
                 fiber_m REAL, time_start DATETIME, time_end DATETIME, t_rel_s REAL, phase TEXT, amplitude REAL)""")
 
-            connection.execute("CREATE TEMP TABLE segment (id INTEGER PRIMARY KEY, geom BLOB, channel INTEGER, fiber_m REAL)")
-            connection.executemany("INSERT INTO temp.segment VALUES (?, ?, ?, ?)", zip(
-                range(len(fiber.segments)), _linestring_blobs(fiber.segments, srs_id),
-                fiber.channel.tolist(), np.round(fiber.fiber_m, 3).tolist(),
-            ))
-            connection.execute("CREATE TEMP TABLE frame (id INTEGER PRIMARY KEY, time_start TEXT, time_end TEXT, "
-                               "t_rel_s REAL, phase TEXT)")
-            connection.executemany("INSERT INTO temp.frame VALUES (?, ?, ?, ?, ?)", (
-                (index, _iso(time), _iso(time + interval_s), round(time - event_time, 6),
-                 "noise" if time < event_time else "signal")
-                for index, time in enumerate(times.tolist())
-            ))
+            connection.execute(
+                "CREATE TEMP TABLE segment (id INTEGER PRIMARY KEY, geom BLOB, channel INTEGER, fiber_m REAL)"
+            )
+            connection.executemany(
+                "INSERT INTO temp.segment VALUES (?, ?, ?, ?)",
+                zip(
+                    range(len(fiber.segments)),
+                    _linestring_blobs(fiber.segments, srs_id),
+                    fiber.channel.tolist(),
+                    np.round(fiber.fiber_m, 3).tolist(),
+                    strict=True,
+                ),
+            )
+            connection.execute(
+                "CREATE TEMP TABLE frame (id INTEGER PRIMARY KEY, time_start TEXT, time_end TEXT, "
+                "t_rel_s REAL, phase TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO temp.frame VALUES (?, ?, ?, ?, ?)",
+                (
+                    (
+                        index,
+                        _iso(time),
+                        _iso(time + interval_s),
+                        round(time - event_time, 6),
+                        "noise" if time < event_time else "signal",
+                    )
+                    for index, time in enumerate(times.tolist())
+                ),
+            )
             connection.execute("CREATE TEMP TABLE amplitude (frame INTEGER, segment INTEGER, value REAL)")
             frames, segments = np.indices(values.shape)
-            connection.executemany("INSERT INTO temp.amplitude VALUES (?, ?, ?)", zip(
-                frames.ravel().tolist(), segments.ravel().tolist(), values.ravel().astype(float).tolist(),
-            ))
+            connection.executemany(
+                "INSERT INTO temp.amplitude VALUES (?, ?, ?)",
+                zip(
+                    frames.ravel().tolist(),
+                    segments.ravel().tolist(),
+                    values.ravel().astype(float).tolist(),
+                    strict=True,
+                ),
+            )
             connection.execute(f"""INSERT INTO "{layer}"
                 (geom, segment, channel, fiber_m, time_start, time_end, t_rel_s, phase, amplitude)
                 SELECT s.geom, s.id, s.channel, s.fiber_m, f.time_start, f.time_end, f.t_rel_s, f.phase, a.value
@@ -171,8 +215,9 @@ def write_time_slices(
                 "max_y, srs_id) VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?)",
                 (layer, layer, description, x.min(), y.min(), x.max(), y.max(), srs_id),
             )
-            connection.execute("INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 'LINESTRING', ?, 0, 0)",
-                               (layer, srs_id))
+            connection.execute(
+                "INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 'LINESTRING', ?, 0, 0)", (layer, srs_id)
+            )
             connection.execute(
                 "INSERT INTO layer_styles (f_table_catalog, f_table_schema, f_table_name, f_geometry_column, "
                 "styleName, styleQML, styleSLD, useAsDefault, description, owner, ui) "

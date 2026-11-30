@@ -20,8 +20,20 @@ class FiberMap:
 
     def position(self, chainage: np.ndarray) -> np.ndarray:
         """RD x/y at the given metres along the as-built line."""
-        return np.stack((np.interp(chainage, self.line_chainage, self.line[:, 0]),
-                         np.interp(chainage, self.line_chainage, self.line[:, 1])), axis=-1)
+        return np.stack(
+            (
+                np.interp(chainage, self.line_chainage, self.line[:, 0]),
+                np.interp(chainage, self.line_chainage, self.line[:, 1]),
+            ),
+            axis=-1,
+        )
+
+    def channel_positions(self, channels: np.ndarray) -> np.ndarray:
+        """RD x/y per HDF5 channel ID; NaN for channels without an RD position."""
+        positions = np.full((len(channels), 2), np.nan)
+        mapped = np.isin(channels, self.channels)
+        positions[mapped] = self.position(self.chainage[np.searchsorted(self.channels, channels[mapped])])
+        return positions
 
 
 @dataclass
@@ -40,7 +52,7 @@ class UpsampledFiber:
 def read_geometry(blob: bytes) -> np.ndarray:
     """GeoPackage point/linestring blob -> (n, 2) coordinates."""
     envelope = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(blob[3] >> 1) & 7]
-    wkb = blob[8 + envelope:]
+    wkb = blob[8 + envelope :]
     order = "<" if wkb[0] == 1 else ">"
     kind = struct.unpack(order + "I", wkb[1:5])[0] % 1000
     if kind == 1:
@@ -48,7 +60,7 @@ def read_geometry(blob: bytes) -> np.ndarray:
     if kind != 2:
         raise ValueError(f"Unsupported geometry type {kind}")
     count = struct.unpack(order + "I", wkb[5:9])[0]
-    return np.frombuffer(wkb[9:9 + 16 * count], order + "f8").reshape(count, 2)
+    return np.frombuffer(wkb[9 : 9 + 16 * count], order + "f8").reshape(count, 2)
 
 
 def load_fiber_map(path: str | Path) -> FiberMap:
@@ -71,7 +83,7 @@ def load_fiber_map(path: str | Path) -> FiberMap:
     return FiberMap(channels.astype(int), chainage, line, line_chainage, srs)
 
 
-def _ranges(values: np.ndarray) -> str:
+def channel_ranges(values: np.ndarray) -> str:
     """[0, 2, 4, 10] -> '0-4, 10' for readable warnings."""
     if not len(values):
         return ""
@@ -92,7 +104,8 @@ def upsample_fiber(fiber_map: FiberMap, channels: np.ndarray, distances: np.ndar
     if not mapped.any():
         raise ValueError("None of the selected channels has an RD position in the fiber map")
     if not mapped.all():
-        print(f"Warning: no RD position for channel IDs {_ranges(channels[~mapped])}; they are left out of the map.")
+        missing = channel_ranges(channels[~mapped])
+        print(f"Warning: no RD position for channel IDs {missing}; they are left out of the map.")
     columns = np.flatnonzero(mapped)
     in_map = np.searchsorted(fiber_map.channels, channels[columns])
     chainage = fiber_map.chainage[in_map]
@@ -122,8 +135,13 @@ def upsample_fiber(fiber_map: FiberMap, channels: np.ndarray, distances: np.ndar
         offset += len(steps)
 
     matrix = sparse.csr_matrix(
-        (np.concatenate(weights), (np.concatenate(rows), np.concatenate(cols))), shape=(offset, len(columns)),
+        (np.concatenate(weights), (np.concatenate(rows), np.concatenate(cols))),
+        shape=(offset, len(columns)),
     )
     return UpsampledFiber(
-        columns, matrix, np.concatenate(point_channel), np.concatenate(point_fiber), np.concatenate(segments),
+        columns,
+        matrix,
+        np.concatenate(point_channel),
+        np.concatenate(point_fiber),
+        np.concatenate(segments),
     )

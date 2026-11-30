@@ -1,11 +1,13 @@
 """Play the recordings as a scrolling waterfall movie. Edit the settings below, then run: pixi run waterfall-stream"""
 
 from beaverfiber import stream_waterfall
+from beaverfiber.plot_event import env_path
 
 # ============================================================================
 # EDIT THESE SETTINGS
 # ============================================================================
 
+DATA_FOLDER = env_path("data_folder_ijken")  # data_folder_ijken, _droog, _vochtig or _nat in .env
 START_DATETIME = "2026-10-12 11:01:00"
 STOP_DATETIME = "2026-10-12 11:06:00"
 TIMEZONE = "Europe/Amsterdam"
@@ -36,4 +38,5 @@ stream_waterfall(
     fps=FPS,
     max_time_rows=MAX_TIME_ROWS,
     prefetch_blocks=PREFETCH_BLOCKS,
+    data_folder=DATA_FOLDER,
 )

@@ -2,7 +2,7 @@
 
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +17,7 @@ def _import_contextily():
     gdal_dll = Path(sys.prefix) / "Library" / "bin" / "gdal.dll"
     if sys.platform == "win32" and gdal_dll.exists():
         import ctypes
+
         try:
             ctypes.WinDLL(str(gdal_dll), winmode=0x8)  # LOAD_WITH_ALTERED_SEARCH_PATH
         except OSError:
@@ -31,10 +32,24 @@ def _import_contextily():
 
 
 def write_movie(
-    path: Path, fiber_map: FiberMap, fiber: UpsampledFiber, values: np.ndarray, times: np.ndarray,
-    waterfall: np.ndarray, waterfall_distances: np.ndarray, event_time: float, *, title: str,
-    envelope: bool, limit: float, frame_rate: float, basemap: str | None, waterfall_inset: bool,
-    map_extent_rd: tuple[float, float, float, float] | None, line_width: float, dpi: int = 120,
+    path: Path,
+    fiber_map: FiberMap,
+    fiber: UpsampledFiber,
+    values: np.ndarray,
+    times: np.ndarray,
+    waterfall: np.ndarray,
+    waterfall_distances: np.ndarray,
+    event_time: float,
+    *,
+    title: str,
+    envelope: bool,
+    limit: float,
+    frame_rate: float,
+    basemap: str | None,
+    waterfall_inset: bool,
+    map_extent_rd: tuple[float, float, float, float] | None,
+    line_width: float,
+    dpi: int = 120,
 ) -> None:
     import matplotlib
     import matplotlib.pyplot as plt
@@ -51,10 +66,10 @@ def write_movie(
     else:
         map_axes, time_axes = figure.subplots(), None
 
-    style = {"cmap": "viridis", "vmin": 0, "vmax": limit} if envelope else {"cmap": "RdBu_r", "vmin": -limit, "vmax": limit}
+    style = {"cmap": "viridis", "vmin": 0} if envelope else {"cmap": "RdBu_r", "vmin": -limit}
+    style["vmax"] = limit
     map_axes.plot(*fiber_map.line.T, color="0.6", linewidth=0.8, zorder=1)
-    cable = LineCollection(fiber.segments, linewidths=line_width, capstyle="butt", zorder=2,
-                           cmap=style["cmap"])
+    cable = LineCollection(fiber.segments, linewidths=line_width, capstyle="butt", zorder=2, cmap=style["cmap"])
     cable.set_clim(style["vmin"], style["vmax"])
     cable.set_array(values[0])
     map_axes.add_collection(cable)
@@ -69,8 +84,12 @@ def write_movie(
     map_axes.ticklabel_format(useOffset=False, style="plain")
     if basemap:
         contextily = _import_contextily()
-        contextily.add_basemap(map_axes, crs=f"EPSG:{int(fiber_map.srs[3])}",
-                               source=contextily.providers.query_name(basemap), attribution_size=6)
+        contextily.add_basemap(
+            map_axes,
+            crs=f"EPSG:{int(fiber_map.srs[3])}",
+            source=contextily.providers.query_name(basemap),
+            attribution_size=6,
+        )
     label = "Envelope (counts)" if envelope else "Amplitude (counts)"
     figure.colorbar(cable, ax=map_axes, label=label, shrink=0.8, extend="max" if envelope else "both")
     clock = map_axes.set_title("")
@@ -78,8 +97,9 @@ def write_movie(
     cursor = None
     if time_axes is not None:
         step = times[1] - times[0] if len(times) > 1 else 1.0
-        waterfall_image(time_axes, waterfall_distances, waterfall, (relative[0], relative[-1] + step), "nearest",
-                        **style)
+        waterfall_image(
+            time_axes, waterfall_distances, waterfall, (relative[0], relative[-1] + step), "nearest", **style
+        )
         time_axes.invert_yaxis()
         time_axes.axhline(0, color="k", linestyle="--", linewidth=1)
         cursor = time_axes.axhline(relative[0], color="orange", linewidth=2)
@@ -90,10 +110,11 @@ def write_movie(
     def draw(frame: int):
         cable.set_array(values[frame])
         phase = "noise (before event)" if relative[frame] < 0 else "event"
-        utc = datetime.fromtimestamp(times[frame], timezone.utc)
+        utc = datetime.fromtimestamp(times[frame], UTC)
         clock.set_text(f"t = {relative[frame]:+.3f} s  |  {phase}  |  {utc:%H:%M:%S.%f}"[:-3] + " UTC")
         if cursor is not None:
             cursor.set_ydata([relative[frame]] * 2)
+
     # Draw the static parts (basemap, waterfall, axes) once; per frame, only redraw what changes.
     moving = [artist for artist in (cable, clock, cursor) if artist is not None]
     for artist in moving:
@@ -105,9 +126,29 @@ def write_movie(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     command = [
-        matplotlib.rcParams["animation.ffmpeg_path"], "-y", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x{height}", "-r", f"{frame_rate:g}", "-i", "-",
-        "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", str(path),
+        matplotlib.rcParams["animation.ffmpeg_path"],
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-s",
+        f"{width}x{height}",
+        "-r",
+        f"{frame_rate:g}",
+        "-i",
+        "-",
+        "-vf",
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "20",
+        str(path),
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE) as encoder:
         try:
