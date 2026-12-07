@@ -46,12 +46,12 @@ Pick **one** tool below and edit it:
 ### Tool 1: Plot Waterfall + Power Spectrum
 
 ```powershell
-# Edit the "EDIT THESE SETTINGS" block in view_events.py:
+# Edit the "EDIT THESE SETTINGS" block in beaver_event.py:
 # - Set which test IDs to plot
 # - Set which measurements to include
 # 
 # Then run:
-pixi run view-events
+pixi run beaver-event
 
 # Output: PNG plots in outputs/
 ```
@@ -59,12 +59,12 @@ pixi run view-events
 ### Tool 2: Stream Waterfall Animation
 
 ```powershell
-# Edit the "EDIT THESE SETTINGS" block in waterfall_stream.py:
+# Edit the "EDIT THESE SETTINGS" block in beaver_playback.py:
 # - Set START_DATETIME and STOP_DATETIME
 # - Adjust speed, zoom, etc.
 #
 # Then run:
-pixi run waterfall-stream
+pixi run beaver-playback
 
 # Press Space to pause/resume, close window to stop
 ```
@@ -72,12 +72,12 @@ pixi run waterfall-stream
 ### Tool 3: Create Map Video + QGIS Layer
 
 ```powershell
-# Edit the "EDIT THESE SETTINGS" block in event_movie.py:
+# Edit the "EDIT THESE SETTINGS" block in beaver_movie.py:
 # - Set which test IDs and measurements
 # - Adjust video settings (frame rate, zoom, etc.)
 #
 # Then run:
-pixi run event-movie
+pixi run beaver-movie
 
 # Output: MP4 video + GeoPackage file in outputs/
 # Open GeoPackage in QGIS for interactive temporal playback
@@ -92,7 +92,7 @@ Your event lists are pre-made and in the `event_lists/` folder:
 - `beaver_fiber_event_list_ijken.csv`
 - `beaver_fiber_event_list_vochtig.csv`
 
-Pick one by setting `EVENT_LIST` in `view_events.py` or `event_movie.py`.
+Pick one by setting `EVENT_LIST` in `beaver_event.py` or `beaver_movie.py`.
 
 ## Common Settings (All Tools)
 

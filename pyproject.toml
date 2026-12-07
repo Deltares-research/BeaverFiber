@@ -31,9 +31,9 @@ contextily = "*"
 ffmpeg = "*"
 
 [tool.pixi.tasks]
-view-events = "python view_events.py"
-waterfall-stream = "python waterfall_stream.py"
-event-movie = "python event_movie.py"
+beaver-event = "python beaver_event.py"
+beaver-playback = "python beaver_playback.py"
+beaver-movie = "python beaver_movie.py"
 
 [tool.pixi.feature.dev.dependencies]
 pytest = "*"

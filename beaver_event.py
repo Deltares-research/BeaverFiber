@@ -1,4 +1,4 @@
-"""Save a waterfall and PSD plot per test. Edit the settings below, then run: pixi run view-events"""
+"""Save a waterfall and PSD plot per test. Edit the settings below, then run: pixi run beaver-event"""
 
 from datetime import timedelta
 from pathlib import Path
@@ -16,24 +16,29 @@ FIBER_MAP = Path(__file__).resolve().parent / "channel_fiber_map" / "channel_map
 OUTPUT_DIR = Path(__file__).parent / "outputs" / DATA_FOLDER.name
 
 TEST_IDS = [
-    "TST-001",
-    "TST-002",
+    
+    "TST-007d",
+
 ]
 
 MEASUREMENTS = [
     "1e stap, houten pootjes",
     "2e stap, houten pootjes intensief",
+    "3e stap, hark",
+    "4e stap, hark intensief",
+    "5e stap, houten pootjes intensief / dieper dan zode",
+    "6e stap, graven met de handen ( met handschoenen)",
 ]
 
 TIME_DELTA = timedelta(hours=1)  # UTC = event-list time - TIME_DELTA
 
-NOISE_SECONDS = 10
-SIGNAL_SECONDS = 10
+NOISE_SECONDS = 2
+SIGNAL_SECONDS = 12
 
 FIBER_RANGE_M = (20, 1262)
 NORMALIZE_CHANNELS = False
-BANDPASS_HZ = (10, 30)
-ENVELOPE = False
+BANDPASS_HZ = None
+ENVELOPE = True
 INTERPOLATION = "kaiser"
 CLIP_QUANTILE = 0.8
 
@@ -50,7 +55,7 @@ plot_events(
     fiber_range_m=FIBER_RANGE_M,
     normalize_channels=NORMALIZE_CHANNELS,
     bandpass_hz=BANDPASS_HZ,
-    envelope=ENVELOPE,
+    envelope=None,
     interpolation=INTERPOLATION,
     clip_quantile=CLIP_QUANTILE,
     data_folder=DATA_FOLDER,

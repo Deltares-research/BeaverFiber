@@ -42,7 +42,7 @@ def make_event_movies(
     map_extent_rd: tuple[float, float, float, float] | None,
     line_width: float,
 ) -> None:
-    """Per test and measurement: process like view_events, take time slices, upsample along the cable, save."""
+    """Per test and measurement: process like beaver_event, take time slices, upsample along the cable, save."""
     import matplotlib
 
     matplotlib.use("Agg")

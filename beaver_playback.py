@@ -1,4 +1,4 @@
-"""Play the recordings as a scrolling waterfall movie. Edit the settings below, then run: pixi run waterfall-stream"""
+"""Play the recordings as a scrolling waterfall movie. Edit the settings below, then run: pixi run beaver-playback"""
 
 from beaverfiber import stream_waterfall
 from beaverfiber.plot_event import env_path

@@ -4,9 +4,9 @@ BeaverFiber visualizes Fiber-Optic DAS (Distributed Acoustic Sensing) recordings
 
 | Tool | Command | What it does | Output |
 |------|---------|--------------|--------|
-| **view_events.py** | `pixi run view-events` | Waterfall plot + noise/signal power spectrum per test | PNG + SEG-Y |
-| **waterfall_stream.py** | `pixi run waterfall-stream` | Plays recordings as a scrolling waterfall animation | On screen |
-| **event_movie.py** | `pixi run event-movie` | Map movie of amplitude along the fiber over time | MP4 + GeoPackage (QGIS) |
+| **beaver_event.py** | `pixi run beaver-event` | Waterfall plot + noise/signal power spectrum per test | PNG + SEG-Y |
+| **beaver_playback.py** | `pixi run beaver-playback` | Plays recordings as a scrolling waterfall animation | On screen |
+| **beaver_movie.py** | `pixi run beaver-movie` | Map movie of amplitude along the fiber over time | MP4 + GeoPackage (QGIS) |
 
 ## Quick Start
 
@@ -42,9 +42,9 @@ Each script picks one campaign with `DATA_FOLDER = env_path("data_folder_<campai
 Open one of the three scripts, adjust the `EDIT THESE SETTINGS` block at the top, then run:
 
 ```powershell
-pixi run view-events       # Plot waterfall + power spectrum
-pixi run waterfall-stream  # Play as animated waterfall
-pixi run event-movie       # Create QGIS layer + MP4 video
+pixi run beaver-event     # Plot waterfall + power spectrum
+pixi run beaver-playback  # Play as animated waterfall
+pixi run beaver-movie     # Create QGIS layer + MP4 video
 ```
 
 ## Repository Layout
@@ -53,9 +53,9 @@ pixi run event-movie       # Create QGIS layer + MP4 video
 BeaverFiber/
 ├── README.md                 Full reference (this file)
 ├── STUDENT_START_HERE.md     5-minute intro
-├── view_events.py            Tool: plot waterfall + PSD
-├── waterfall_stream.py       Tool: animate waterfall
-├── event_movie.py            Tool: map movie + QGIS layer
+├── beaver_event.py           Tool: plot waterfall + PSD
+├── beaver_playback.py        Tool: animate waterfall
+├── beaver_movie.py           Tool: map movie + QGIS layer
 ├── .env_example              Copy to .env and set the data_folder_<campaign> paths
 ├── pyproject.toml            Dependencies, pixi tasks, pytest and ruff settings
 ├── event_lists/              Event lists (CSV) per campaign
@@ -80,11 +80,11 @@ BeaverFiber/
 | `NORMALIZE_CHANNELS` | Equalize colors between channels | `False` |
 | `CLIP_QUANTILE` | Color contrast: lower = more contrast, `1.0` = full range | `0.99` |
 
-`TEST_IDS`, `MEASUREMENTS` and `TIME_DELTA` are used by `view_events.py` and `event_movie.py`; `waterfall_stream.py` uses a start/stop time instead.
+`TEST_IDS`, `MEASUREMENTS` and `TIME_DELTA` are used by `beaver_event.py` and `beaver_movie.py`; `beaver_playback.py` uses a start/stop time instead.
 
 ## Tool-Specific Settings
 
-### view_events.py
+### beaver_event.py
 
 ```python
 EVENT_LIST = ... / "event_lists" / "beaver_fiber_event_list_nat.csv"
@@ -114,11 +114,11 @@ SEG-Y revision 1, big-endian IEEE float32, one trace per channel. Trace time zer
 | 89–90 | Coordinate units `1` (metres) |
 | 157–168 | Start time (UTC) of the first sample |
 
-The RD positions come from `channel_fiber_map/channel_mapped_fiber.gpkg` (set with `FIBER_MAP`), the same source `event_movie.py` uses. Channels without an RD position get X/Y = 0; the textual header lists them.
+The RD positions come from `channel_fiber_map/channel_mapped_fiber.gpkg` (set with `FIBER_MAP`), the same source `beaver_movie.py` uses. Channels without an RD position get X/Y = 0; the textual header lists them.
 
 To quickly inspect a SEG-Y file (traces, textual and trace headers), open it in [Geo2View](https://geo2x.com/geo2view.html).
 
-### waterfall_stream.py
+### beaver_playback.py
 
 ```python
 START_DATETIME = "2026-10-12 11:01:00"
@@ -134,7 +134,7 @@ PREFETCH_BLOCKS = 4  # Data blocks read ahead
 
 **Usage:** press Space to pause/resume, close the window to stop.
 
-### event_movie.py
+### beaver_movie.py
 
 ```python
 EVENT_LIST = ROOT / "event_lists" / "beaver_fiber_event_list_nat.csv"
@@ -168,7 +168,7 @@ Ready-made event lists are in `event_lists/`:
 | `beaver_fiber_event_list_vochtig.csv` | Moist (vochtig) |
 | `beaver_fiber_event_list_nat.csv` | Wet (nat) |
 
-Select one with `EVENT_LIST` in `view_events.py` or `event_movie.py`.
+Select one with `EVENT_LIST` in `beaver_event.py` or `beaver_movie.py`.
 
 ### Format
 
@@ -188,7 +188,7 @@ Supported encodings: UTF-8, UTF-8 with BOM, Windows-1252.
 
 ## Fiber Map
 
-`channel_fiber_map/channel_mapped_fiber.gpkg` maps HDF5 channels to their geographic positions (RD New). `event_movie.py` uses it for the map, and `view_events.py` uses it for the SEG-Y X/Y coordinates. `schematic_fiber_cable.png` shows the cable layout.
+`channel_fiber_map/channel_mapped_fiber.gpkg` maps HDF5 channels to their geographic positions (RD New). `beaver_movie.py` uses it for the map, and `beaver_event.py` uses it for the SEG-Y X/Y coordinates. `schematic_fiber_cable.png` shows the cable layout.
 
 ## Troubleshooting
 

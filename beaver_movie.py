@@ -1,6 +1,6 @@
 """Map movie of DAS amplitudes along the fiber (QGIS GeoPackage + MP4).
 
-Edit the settings below, then run: pixi run event-movie
+Edit the settings below, then run: pixi run beaver-movie
 """
 
 from datetime import timedelta
@@ -21,16 +21,37 @@ OUTPUT_DIR = ROOT / "outputs" / DATA_FOLDER.name
 
 TEST_IDS = [
     "TST-001",
+    "TST-002",
+    "TST-003",
+    "TST-004",
+    "TST-007-a",
+    "TST-007-b",
+    "TST-008",
+    "TST-009",
+    "TST-012",
+    "TST-013",
+    "TST-001d",
+    "TST-002d",
+    "TST-003d",
+    "TST-004d",
+    "TST-007d",
+    "TST-009d",
+    "TST-013d",
 ]
 
 MEASUREMENTS = [
     "1e stap, houten pootjes",
+    "2e stap, houten pootjes intensief",
+    "3e stap, hark",
+    "4e stap, hark intensief",
+    "5e stap, houten pootjes intensief / dieper dan zode",
+    "6e stap, graven met de handen ( met handschoenen)",
 ]
 
 TIME_DELTA = timedelta(hours=1)
 
 NOISE_SECONDS = 2
-SIGNAL_SECONDS = 20
+SIGNAL_SECONDS = 12
 
 FIBER_RANGE_M = (20, 1262)
 BANDPASS_HZ = (10, 40)
@@ -41,7 +62,7 @@ CLIP_QUANTILE = 0.99
 SLICE_INTERVAL_S = 0.02
 UPSAMPLE_FACTOR = 8
 
-WRITE_GEOPACKAGE = True
+WRITE_GEOPACKAGE = False
 WRITE_MP4 = True
 FRAME_RATE = 10
 BASEMAP = "Esri.WorldImagery"
