@@ -32,6 +32,7 @@ ffmpeg = "*"
 
 [tool.pixi.tasks]
 beaver-event = "python beaver_event.py"
+beaver-audio = "python beaver_audio.py"
 beaver-playback = "python beaver_playback.py"
 beaver-movie = "python beaver_movie.py"
 

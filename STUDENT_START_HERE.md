@@ -6,11 +6,12 @@ Welcome to BeaverFiber code. This guide gets you up and running in 5 minutes.
 
 BeaverFiber visualizes Fiber-Optic DAS (Distributed Acoustic Sensing) recordings—think of it as a tool to look at vibrations recorded along a fiber-optic cable.
 
-You have **three tools** to choose from:
+You have **four tools** to choose from:
 
 1. **Plot waterfall diagrams** - See all the vibration data at once with colors
 2. **Stream waterfall animation** - Watch the data play back in real-time
 3. **Create map videos** - Show vibration activity on a geographic map as a video
+4. **Export audio** - Listen to a single trace at a chosen fiber distance
 
 ## Installation (1 minute)
 
@@ -83,6 +84,25 @@ pixi run beaver-movie
 # Open GeoPackage in QGIS for interactive temporal playback
 ```
 
+### Tool 4: Export Single-Trace Audio
+
+Edit `beaver_audio.py`: select the campaign, tests, measurements and time window
+just as in `beaver_event.py`. Set `FIBER_DISTANCE_M` to the desired distance;
+the nearest recorded channel is used. Keep `BANDPASS_HZ` or set it to `None`.
+
+```powershell
+pixi run beaver-audio
+```
+
+Output: one peak-normalized mono WAV per test and measurement in `outputs/`.
+Duration matches the recording. `FREQUENCY_SHIFT_HZ = 200` makes a 10-30 Hz signal
+audible at 210-230 Hz without speeding it up; set it to `0` for original pitch.
+`SAVE_WAVEFORM = True` saves a PNG of the original filtered trace with the event
+time marked. Set `SHOW_WAVEFORM = True` to also inspect it interactively.
+`WRITE_MP4 = True` saves a waveform movie with the same audio and a moving red
+playhead, so you can see exactly which part you are hearing. `FRAME_RATE` sets
+the video frame rate without changing playback speed.
+
 ## CSV Event Lists
 
 Your event lists are pre-made and in the `event_lists/` folder:
@@ -92,7 +112,7 @@ Your event lists are pre-made and in the `event_lists/` folder:
 - `beaver_fiber_event_list_ijken.csv`
 - `beaver_fiber_event_list_vochtig.csv`
 
-Pick one by setting `EVENT_LIST` in `beaver_event.py` or `beaver_movie.py`.
+Pick one by setting `EVENT_LIST` in `beaver_event.py`, `beaver_audio.py` or `beaver_movie.py`.
 
 ## Common Settings (All Tools)
 

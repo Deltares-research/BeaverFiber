@@ -5,6 +5,7 @@ BeaverFiber visualizes Fiber-Optic DAS (Distributed Acoustic Sensing) recordings
 | Tool | Command | What it does | Output |
 |------|---------|--------------|--------|
 | **beaver_event.py** | `pixi run beaver-event` | Waterfall plot + noise/signal power spectrum per test | PNG + SEG-Y |
+| **beaver_audio.py** | `pixi run beaver-audio` | Single-trace audio and synchronized waveform movie per test | WAV + optional PNG/MP4 |
 | **beaver_playback.py** | `pixi run beaver-playback` | Plays recordings as a scrolling waterfall animation | On screen |
 | **beaver_movie.py** | `pixi run beaver-movie` | Map movie of amplitude along the fiber over time | MP4 + GeoPackage (QGIS) |
 
@@ -39,10 +40,11 @@ Each script picks one campaign with `DATA_FOLDER = env_path("data_folder_<campai
 
 ### 3. Run a tool
 
-Open one of the three scripts, adjust the `EDIT THESE SETTINGS` block at the top, then run:
+Open one of the four scripts, adjust the `EDIT THESE SETTINGS` block at the top, then run:
 
 ```powershell
 pixi run beaver-event     # Plot waterfall + power spectrum
+pixi run beaver-audio     # Export single-trace audio
 pixi run beaver-playback  # Play as animated waterfall
 pixi run beaver-movie     # Create QGIS layer + MP4 video
 ```
@@ -54,13 +56,14 @@ BeaverFiber/
 ├── README.md                 Full reference (this file)
 ├── STUDENT_START_HERE.md     5-minute intro
 ├── beaver_event.py           Tool: plot waterfall + PSD
+├── beaver_audio.py           Tool: export single-trace WAV audio
 ├── beaver_playback.py        Tool: animate waterfall
 ├── beaver_movie.py           Tool: map movie + QGIS layer
 ├── .env_example              Copy to .env and set the data_folder_<campaign> paths
 ├── pyproject.toml            Dependencies, pixi tasks, pytest and ruff settings
 ├── event_lists/              Event lists (CSV) per campaign
 ├── channel_fiber_map/        Channel-to-map coordinates (GeoPackage)
-├── outputs/                  Generated plots, SEG-Y and videos (not in git)
+├── outputs/                  Generated plots, SEG-Y, audio and videos (not in git)
 ├── src/beaverfiber/          Python library used by the tools
 ├── tests/                    Automated tests (pytest)
 ├── COPYING, COPYING.LESSER   License (LGPL-3.0)
@@ -80,7 +83,7 @@ BeaverFiber/
 | `NORMALIZE_CHANNELS` | Equalize colors between channels | `False` |
 | `CLIP_QUANTILE` | Color contrast: lower = more contrast, `1.0` = full range | `0.99` |
 
-`TEST_IDS`, `MEASUREMENTS` and `TIME_DELTA` are used by `beaver_event.py` and `beaver_movie.py`; `beaver_playback.py` uses a start/stop time instead.
+`TEST_IDS`, `MEASUREMENTS` and `TIME_DELTA` are used by `beaver_event.py`, `beaver_audio.py` and `beaver_movie.py`; `beaver_playback.py` uses a start/stop time instead. The audio tool uses `FIBER_DISTANCE_M` instead of `FIBER_RANGE_M` and has no color or channel-normalization settings.
 
 ## Tool-Specific Settings
 
@@ -117,6 +120,48 @@ SEG-Y revision 1, big-endian IEEE float32, one trace per channel. Trace time zer
 The RD positions come from `channel_fiber_map/channel_mapped_fiber.gpkg` (set with `FIBER_MAP`), the same source `beaver_movie.py` uses. Channels without an RD position get X/Y = 0; the textual header lists them.
 
 To quickly inspect a SEG-Y file (traces, textual and trace headers), open it in [Geo2View](https://geo2x.com/geo2view.html).
+
+### beaver_audio.py
+
+Select events exactly as in `beaver_event.py`: `DATA_FOLDER`, `EVENT_LIST`, `TEST_IDS`,
+`MEASUREMENTS`, `TIME_DELTA`, `NOISE_SECONDS` and `SIGNAL_SECONDS`.
+Each file includes the complete pre-event and post-event window.
+
+```python
+FIBER_DISTANCE_M = 100  # Select the nearest recorded channel (no spatial averaging)
+BANDPASS_HZ = (10, 30)  # Same zero-phase filter as beaver_event.py; None to disable
+FREQUENCY_SHIFT_HZ = 200  # 10-30 Hz becomes 210-230 Hz; 0 keeps the original pitch
+SAVE_WAVEFORM = True  # Save a waveform PNG alongside each WAV
+SHOW_WAVEFORM = False  # Also open an interactive waveform plot
+WRITE_MP4 = True  # Waveform video with synchronized audio and a moving red playhead
+FRAME_RATE = 30
+```
+
+Distances outside the recorded fiber are rejected. The actual selected distance and
+channel are printed; the distance is also included in the filename.
+
+**Output:** `outputs/<data folder name>/<test>_<measurement>_fiber_<distance>m.wav`
+
+Files are mono, 16-bit PCM at 44.1 kHz, resampled from the recording rate without
+changing duration. The optional additive frequency shift makes low frequencies audible
+without speeding up events; it changes frequency ratios, unlike a pitch multiplier.
+Shifted filenames end in `_shift_<shift>Hz.wav`, keeping them separate from unshifted
+exports. Shifts that could alias the recording's frequency range are rejected.
+Each file is peak-normalized independently for listening,
+so loudness is not comparable between files. Silence stays silent. There is no
+envelope, quantile clipping, or SEG-Y export.
+
+The optional waveform PNG has the same stem as the WAV. It shows the original
+bandpass-filtered counts **before** normalization or frequency shifting, with time
+relative to the event, an event-time marker, and the actual fiber distance/channel.
+`SHOW_WAVEFORM` displays this plot even if `SAVE_WAVEFORM` is disabled.
+
+`WRITE_MP4` saves a movie alongside the WAV (same stem, `.mp4`). It shows the full
+original filtered waveform with a red vertical playhead synchronized to the exported
+audio, including any frequency shift. The black dashed line marks the event time;
+the horizontal axis remains seconds relative to that event. `FRAME_RATE` controls
+playhead smoothness, not audio speed. MP4 export uses ffmpeg from the pixi environment
+and works independently of the PNG and interactive-plot options.
 
 ### beaver_playback.py
 
@@ -168,7 +213,7 @@ Ready-made event lists are in `event_lists/`:
 | `beaver_fiber_event_list_vochtig.csv` | Moist (vochtig) |
 | `beaver_fiber_event_list_nat.csv` | Wet (nat) |
 
-Select one with `EVENT_LIST` in `beaver_event.py` or `beaver_movie.py`.
+Select one with `EVENT_LIST` in `beaver_event.py`, `beaver_audio.py` or `beaver_movie.py`.
 
 ### Format
 
