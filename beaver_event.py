@@ -15,13 +15,7 @@ EVENT_LIST = Path(__file__).resolve().parent / "event_lists" / "beaver_fiber_eve
 FIBER_MAP = Path(__file__).resolve().parent / "channel_fiber_map" / "channel_mapped_fiber.gpkg"
 OUTPUT_DIR = Path(__file__).parent / "outputs" / DATA_FOLDER.name
 
-TEST_IDS = [
-    "TST-007d",
-    "TST-012",
-    "TST-008",
-    "TST-002",
-    "TST-001"
-]
+TEST_IDS = ["TST-007d", "TST-012", "TST-008", "TST-002", "TST-001"]
 
 MEASUREMENTS = [
     "1e stap, houten pootjes",
@@ -35,7 +29,7 @@ SIGNAL_SECONDS = 12
 
 FIBER_RANGE_M = (20, 1262)
 NORMALIZE_CHANNELS = False
-BANDPASS_HZ = (10,30)
+BANDPASS_HZ = (10, 30)
 ENVELOPE = True
 INTERPOLATION = "kaiser"
 CLIP_QUANTILE = 0.8
